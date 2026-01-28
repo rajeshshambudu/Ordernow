@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>UPI Checkout</title>
+
+<!-- FREE MAP -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f2f2f2;
+    padding: 20px;
+}
+.container {
+    max-width: 600px;
+    background: #fff;
+    padding: 20px;
+    border-radius: 8px;
+}
+.product {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+}
+.product img {
+    width: 80px;
+    height: 80px;
+    object-fit: cover;
+    border-radius: 6px;
+}
+.qty { width: 60px; }
+input, textarea, button {
+    width: 100%;
+    padding: 10px;
+    margin-top: 10px;
+}
+#map { height: 250px; margin-top: 10px; }
+button {
+    background: #28a745;
+    color: white;
+    border: none;
+    font-size: 16px;
+    border-radius: 4px;
+}
+button:disabled { background: #aaa; }
+.total { font-size: 18px; font-weight: bold; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h2>Checkout</h2>
+
+<div id="products"></div>
+
+<div class="total" id="total">Total: ₹0</div>
+
+<input id="name" placeholder="Full Name">
+<input id="phone" placeholder="Phone Number">
+<textarea id="address" placeholder="Delivery Address"></textarea>
+
+<button id="locBtn">📍 Use My Location</button>
+<div id="map"></div>
+
+<button id="payBtn" disabled>Proceed to UPI Payment</button>
+</div>
+
+<script>
+const upiID = "7093218658@ybl";
+const sheetURL = "xd-wOTFDbu-zDMJxDVc4FSUX_pQOvXLd8GlcRuAVMD_cWwJHsrfiMg9W8CQ/exec";
+
+let selectedLatLng = null, map, marker;
+let productsData = [];
+
+fetch("products.json")
+.then(r => r.json())
+.then(data => {
+    productsData = data;
+    renderProducts();
+});
+
+function renderProducts() {
+    const box = document.getElementById("products");
+    productsData.forEach(p => {
+        box.innerHTML += `
+        <div class="product">
+            <img src="${p.image}">
+            <div>
+                <b>${p.name}</b><br>₹${p.price}
+            </div>
+            <input type="number" min="0" value="0" class="qty"
+                data-name="${p.name}" data-price="${p.price}">
+        </div>`;
+    });
+    document.querySelectorAll(".qty").forEach(q => q.addEventListener("input", calc));
+}
+
+function calc() {
+    let total = 0;
+    document.querySelectorAll(".qty").forEach(q => {
+        if (+q.value > 0) total += q.value * q.dataset.price;
+    });
+    document.getElementById("total").innerText = "Total: ₹" + total;
+    validate();
+}
+
+function validate() {
+    let total = 0;
+    let hasItem = false;
+    document.querySelectorAll(".qty").forEach(q => {
+        if (+q.value > 0) {
+            total += q.value * q.dataset.price;
+            hasItem = true;
+        }
+    });
+    document.getElementById("payBtn").disabled = !(
+        hasItem && total > 0 &&
+        name.value && phone.value.length >= 10 &&
+        address.value && selectedLatLng
+    );
+}
+
+locBtn.onclick = () => {
+    navigator.geolocation.getCurrentPosition(pos => {
+        selectedLatLng = pos.coords;
+        map = L.map('map').setView([pos.coords.latitude, pos.coords.longitude], 16);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        marker = L.marker([pos.coords.latitude, pos.coords.longitude]).addTo(map);
+        validate();
+    });
+};
+
+function orderID() {
+    return "ORD-" + Date.now();
+}
+
+payBtn.onclick = () => {
+    let items = "", amount = 0;
+    document.querySelectorAll(".qty").forEach(q => {
+        if (+q.value > 0) {
+            items += `${q.dataset.name} x${q.value}, `;
+            amount += q.value * q.dataset.price;
+        }
+    });
+    items = items.slice(0, -2);
+
+    const oid = orderID();
+    const mapLink = `https://maps.google.com/?q=${selectedLatLng.latitude},${selectedLatLng.longitude}`;
+
+    alert(
+        `Order ID: ${oid}\n${items}\nTotal: ₹${amount}`
+    );
+
+    fetch(sheetURL, {
+        method: "POST",
+        body: JSON.stringify({
+            orderID: oid,
+            name: name.value,
+            phone: phone.value,
+            address: address.value,
+            products: items,
+            amount: amount,
+            map: mapLink
+        })
+    });
+
+    window.location.href =
+        `upi://pay?pa=${upiID}&pn=Seller&am=${amount}&cu=INR&tn=` +
+        encodeURIComponent(`Order ${oid} | ${items}`);
+};
+</script>
+
+</body>
+</html>
