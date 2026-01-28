@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Wireless Earbuds",
+    "price": 1299,
+    "image": "https://via.placeholder.com/150"
+  },
+  {
+    "name": "Smart Watch",
+    "price": 2499,
+    "image": "https://via.placeholder.com/150"
+  },
+  {
+    "name": "Bluetooth Speaker",
+    "price": 1799,
+    "image": "https://via.placeholder.com/150"
+  }
+]
